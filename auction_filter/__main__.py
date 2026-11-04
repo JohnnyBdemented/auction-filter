@@ -1,6 +1,7 @@
 """Command line entry point:  python -m auction_filter [--config config.toml] [--output file.xlsx]"""
 import argparse
 import tomllib
+from datetime import date
 from pathlib import Path
 
 from . import merge
@@ -30,7 +31,10 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="Filter auction-list tabs into an investor spreadsheet.")
     p.add_argument("--config", default="config.toml")
     p.add_argument("--output", help="Override the output path from the config")
+    p.add_argument("--today", type=date.fromisoformat, default=date.today(),
+                   help="Pretend today is YYYY-MM-DD (for the sale-date age cutoff)")
     args = p.parse_args(argv)
+    today = args.today
 
     with open(args.config, "rb") as f:
         cfg = tomllib.load(f)
@@ -55,6 +59,12 @@ def main(argv=None) -> int:
             rows, removed = merge.dedupe(rows, dd.get("key_columns", ["ADDRESS", "ZIP"]),
                                          dd.get("date_column", "SALE DATE"))
             print(f"  {removed} duplicate rows removed -> {len(rows)} unique properties")
+        max_age = tab.get("max_sale_age_months")
+        if max_age:
+            cutoff = merge.months_before(today, int(max_age))
+            rows, dropped, undated = merge.drop_old(rows, dd.get("date_column", "SALE DATE"), cutoff)
+            print(f"  {dropped} properties with sale date before {cutoff:%d-%b-%y} dropped -> {len(rows)} remain"
+                  + (f" ({undated} with no readable sale date kept)" if undated else ""))
         table = merge.to_table(header, rows)
         if keep_history:
             merge.save_history(history_path, table)

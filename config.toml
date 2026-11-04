@@ -35,6 +35,11 @@ missing_data = "include"
 #   ]
 extra_sources = []
 
+# Drop properties whose (latest) SALE DATE is more than this many months before today.
+# Applied after duplicate removal, and old properties are pruned from the history too.
+# Rows with a blank or unreadable sale date are kept. Remove this line to keep everything.
+max_sale_age_months = 8
+
 # Duplicate removal (runs before the ARV fill and spread check).
 # Rows for the same property (matched on key_columns) are collapsed to the one with
 # the latest date_column. Ties go to the most recently imported data.

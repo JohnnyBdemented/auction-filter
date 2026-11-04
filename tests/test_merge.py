@@ -140,3 +140,39 @@ def test_extra_file_source_merged(monkeypatch, tmp_path):
     by = {r["ADDRESS"]: r for r in out}
     assert sorted(by) == ["1 A ST", "9 Z ST"]
     assert by["1 A ST"]["DEBT"] == 500000  # later sale date from the extra file won
+
+
+def test_months_before():
+    assert merge.months_before(date(2026, 11, 4), 8) == date(2026, 3, 4)
+    assert merge.months_before(date(2026, 10, 31), 8) == date(2026, 2, 28)   # clamps to month end
+    assert merge.months_before(date(2028, 10, 31), 8) == date(2028, 2, 29)   # leap year
+    assert merge.months_before(date(2026, 3, 15), 8) == date(2025, 7, 15)    # crosses a year
+
+
+def test_drop_old():
+    rows = [
+        {"SALE DATE": "3-Mar-26"},   # one day before cutoff -> dropped
+        {"SALE DATE": "4-Mar-26"},   # exactly on cutoff -> kept
+        {"SALE DATE": "15-Dec-26"},  # future sale -> kept
+        {"SALE DATE": ""},           # unknown -> kept
+        {"SALE DATE": "TBD"},        # unreadable -> kept
+    ]
+    kept, dropped, undated = merge.drop_old(rows, "SALE DATE", date(2026, 3, 4))
+    assert [r["SALE DATE"] for r in kept] == ["4-Mar-26", "15-Dec-26", "", "TBD"]
+    assert (dropped, undated) == (1, 2)
+
+
+def test_age_cutoff_end_to_end_and_prunes_history(monkeypatch, tmp_path):
+    rows = [
+        ["1 NEW ST", "97001", "1-Oct-26", "$100,000", "", "$400,000", ""],  # recent -> kept
+        ["2 OLD ST", "97002", "1-Jan-26", "$100,000", "", "$400,000", ""],  # > 8 months old -> dropped
+        ["3 REF ST", "97003", "1-Jan-26", "$100,000", "", "$400,000", ""],  # old filing...
+        ["3 REF ST", "97003", "1-Sep-26", "$100,000", "", "$400,000", ""],  # ...but refiled recently -> kept
+    ]
+    monkeypatch.setattr(cli, "fetch_tab", lambda sheet_id, tab: [H] + rows)
+    cfg = _write_config(tmp_path, "max_sale_age_months = 8")
+    assert cli.main(["--config", str(cfg), "--today", "2026-11-04"]) == 0
+    ws = load_workbook(tmp_path / "out.xlsx")["CANCELED"]
+    assert sorted(r[0] for r in ws.iter_rows(min_row=2, values_only=True)) == ["1 NEW ST", "3 REF ST"]
+    hist = merge.load_history(tmp_path / "data" / "CANCELED_history.csv")
+    assert sorted(r[0] for r in hist[1:]) == ["1 NEW ST", "3 REF ST"]

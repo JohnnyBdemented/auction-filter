@@ -28,6 +28,35 @@ def parse_date(value: str) -> date | None:
     return None
 
 
+def months_before(day: date, months: int) -> date:
+    """Same calendar day N months earlier (clamped to month end, e.g. Oct 31 - 8 months = Feb 28/29)."""
+    y, m = divmod(day.year * 12 + (day.month - 1) - months, 12)
+    m += 1
+    for d in (day.day, 30, 29, 28):
+        try:
+            return date(y, m, d)
+        except ValueError:
+            continue
+    raise AssertionError("unreachable")
+
+
+def drop_old(rows: list[dict], date_column: str, cutoff: date) -> tuple[list[dict], int, int]:
+    """Drop rows whose date is before cutoff. Rows with a blank/unreadable date are kept.
+    Returns (kept rows, number dropped, number kept without a readable date)."""
+    date_column = norm_header(date_column)
+    kept, dropped, undated = [], 0, 0
+    for row in rows:
+        d = parse_date(row.get(date_column, ""))
+        if d is None:
+            undated += 1
+            kept.append(row)
+        elif d < cutoff:
+            dropped += 1
+        else:
+            kept.append(row)
+    return kept, dropped, undated
+
+
 def key_part(column: str, value: str) -> str:
     v = str(value or "").upper()
     if "ZIP" in column:

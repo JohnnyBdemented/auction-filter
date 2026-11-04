@@ -19,6 +19,10 @@ are collapsed to the one with the **latest SALE DATE**. On a tie, the most recen
 wins. The result is saved back as the new history, so next week's data is compared against
 everything seen so far. Rows without an address are only removed if they are exact copies.
 
+After duplicates are removed, properties whose sale date is more than `max_sale_age_months`
+(currently **8**) months before today are dropped, from the output and from the history.
+Rows with a blank or unreadable sale date are kept. `--today YYYY-MM-DD` overrides today's date.
+
 To start fresh, delete `data/<TAB>_history.csv`. To use only the current sheet, set
 `keep_history = false` under `[tabs.dedupe]`.
 

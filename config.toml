@@ -8,6 +8,10 @@ sheet_id = "1KFSSFXlT895OrRUW-KGHK3i9PaPCdhtw9LUKkDDiA-Q"
 # Where the finished investor spreadsheet is written.
 output = "output/investor_list.xlsx"
 
+# Where the history of every property seen so far is kept (one CSV per tab).
+# Deleting a history file makes the next run start fresh from the current data.
+data_dir = "data"
+
 # One [[tabs]] block per tab to process. Add more blocks to process more tabs;
 # each becomes its own tab in the output file.
 [[tabs]]
@@ -21,6 +25,26 @@ min_spread = 150000
 #   "exclude" = drop them
 #   "separate" = put them on their own "<tab> - Needs Data" tab
 missing_data = "include"
+
+# Extra spreadsheets to merge in with the main sheet each run (optional).
+# Examples:
+#   extra_sources = [
+#     { file = "C:/Users/john/Downloads/week_45.xlsx", sheet = "CANCELED" },
+#     { file = "new_rows.csv" },
+#     { sheet_id = "1AbC...xyz", tab = "CANCELED" },
+#   ]
+extra_sources = []
+
+# Duplicate removal (runs before the ARV fill and spread check).
+# Rows for the same property (matched on key_columns) are collapsed to the one with
+# the latest date_column. Ties go to the most recently imported data.
+# keep_history = true remembers every property from earlier runs, so new weekly data is
+# compared against everything seen before, not just the current sheet.
+[tabs.dedupe]
+enabled = true
+key_columns = ["ADDRESS", "ZIP"]
+date_column = "SALE DATE"
+keep_history = true
 
 # Fill in missing ARV values before the spread check (runs on every import):
 #   ARV HIGH present            -> kept as-is,                          ARV SOURCE = label_existing

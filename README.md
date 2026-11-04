@@ -7,7 +7,22 @@ containing only properties with enough equity spread.
 
 Every run downloads the live sheet, so it picks up each week's new rows automatically.
 
-### Step 1: fill in missing ARV values
+### Step 1: merge with history and remove duplicates
+
+Each run combines:
+1. `data/<TAB>_history.csv`: every property seen on earlier runs
+2. The live Google Sheet tab
+3. Any `extra_sources` listed in `config.toml` (other Google Sheets, or local `.xlsx`/`.csv` files)
+
+Rows for the same property (same **ADDRESS + ZIP**, ignoring case, spacing and punctuation)
+are collapsed to the one with the **latest SALE DATE**. On a tie, the most recently imported data
+wins. The result is saved back as the new history, so next week's data is compared against
+everything seen so far. Rows without an address are only removed if they are exact copies.
+
+To start fresh, delete `data/<TAB>_history.csv`. To use only the current sheet, set
+`keep_history = false` under `[tabs.dedupe]`.
+
+### Step 2: fill in missing ARV values
 
 | Situation | What happens | `ARV SOURCE` |
 |---|---|---|
@@ -19,9 +34,9 @@ Every run downloads the live sheet, so it picks up each week's new rows automati
 `ARV SOURCE` is inserted right after `ARV HIGH`. The markup and labels are set in `config.toml`
 under `[tabs.arv_fill]`.
 
-### Step 2: spread check
+### Step 3: spread check
 
-For each row: **SPREAD = ARV HIGH − DEBT** (using filled-in values from step 1). A row is:
+For each row: **SPREAD = ARV HIGH − DEBT** (using filled-in values from step 2). A row is:
 
 | SPREAD CHECK | Meaning | In output? |
 |---|---|---|

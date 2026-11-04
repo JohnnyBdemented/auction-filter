@@ -17,7 +17,7 @@ class TabResult:
 
 
 def _norm(s: str) -> str:
-    return " ".join(s.split())
+    return " ".join(s.split()).upper()
 
 
 def process_tab(name: str, rows: list[list[str]], tab_cfg: dict) -> TabResult:

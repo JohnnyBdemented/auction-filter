@@ -1,11 +1,29 @@
 """Command line entry point:  python -m auction_filter [--config config.toml] [--output file.xlsx]"""
 import argparse
 import tomllib
+from pathlib import Path
 
-from .fetch import fetch_tab
+from . import merge
+from .fetch import fetch_tab, read_file
 from .output import write_workbook
 from .process import process_tab
 from .rules import FAILED, NEEDS_DATA, QUALIFIED
+
+
+def load_sources(cfg: dict, tab: dict) -> list[list[list[str]]]:
+    """This week's data: the main sheet's tab, then any extra sources listed for the tab."""
+    tables = [fetch_tab(cfg["sheet_id"], tab["name"])]
+    print(f"  main sheet: {len(tables[0]) - 1} rows")
+    for src in tab.get("extra_sources", []):
+        if "file" in src:
+            t = read_file(src["file"], src.get("sheet"))
+            label = src["file"]
+        else:
+            t = fetch_tab(src["sheet_id"], src.get("tab", tab["name"]))
+            label = f"sheet {src['sheet_id'][:10]}..."
+        print(f"  {label}: {len(t) - 1} rows")
+        tables.append(t)
+    return tables
 
 
 def main(argv=None) -> int:
@@ -16,12 +34,32 @@ def main(argv=None) -> int:
 
     with open(args.config, "rb") as f:
         cfg = tomllib.load(f)
+    data_dir = Path(cfg.get("data_dir", "data"))
 
     results = []
     for tab in cfg["tabs"]:
         print(f"Fetching '{tab['name']}'...")
-        rows = fetch_tab(cfg["sheet_id"], tab["name"])
-        res = process_tab(tab["name"], rows, tab)
+        tables = load_sources(cfg, tab)
+
+        dd = tab.get("dedupe", {})
+        history_path = data_dir / f"{tab['name']}_history.csv"
+        keep_history = dd.get("enabled", True) and dd.get("keep_history", True)
+        if keep_history:
+            history = merge.load_history(history_path)
+            if history:
+                print(f"  history: {len(history) - 1} rows from earlier runs")
+                tables.insert(0, history)  # first, so this week's data wins ties
+
+        header, rows = merge.combine(tables)
+        if dd.get("enabled", True):
+            rows, removed = merge.dedupe(rows, dd.get("key_columns", ["ADDRESS", "ZIP"]),
+                                         dd.get("date_column", "SALE DATE"))
+            print(f"  {removed} duplicate rows removed -> {len(rows)} unique properties")
+        table = merge.to_table(header, rows)
+        if keep_history:
+            merge.save_history(history_path, table)
+
+        res = process_tab(tab["name"], table, tab)
         c = res.counts
         print(f"  {sum(c.values())} rows: {c[QUALIFIED]} qualified, {c[FAILED]} failed "
               f"(dropped), {c[NEEDS_DATA]} missing data ({tab.get('missing_data', 'include')})")

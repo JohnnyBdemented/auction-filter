@@ -36,7 +36,7 @@ class ArvFill:
     @classmethod
     def from_config(cls, high_column: str, cfg: dict) -> "ArvFill":
         merged = {**DEFAULTS, **cfg}
-        norm = lambda s: " ".join(str(s).split())
+        norm = lambda s: " ".join(str(s).split()).upper()
         return cls(
             high_column=norm(high_column),
             low_column=norm(merged["low_column"]),

@@ -28,7 +28,7 @@ def test_fill_rules():
     f = ArvFill.from_config("ARV HIGH", {})
     assert f.apply({"ARV HIGH": "$300,000", "ARV LOW": "1", "ZILLOW": "2"}) == {"ARV SOURCE": "WP"}
     assert f.apply({"ARV HIGH": "", "ARV LOW": "$250,000", "ZILLOW": "9"}) == {
-        "ARV HIGH": 255000.0, "ARV SOURCE": "ARV LOW +2%"}
+        "ARV HIGH": 255000.0, "ARV SOURCE": "WP"}
     assert f.apply({"ARV HIGH": "", "ARV LOW": "", "ZILLOW": "$240,000"}) == {
         "ARV LOW": 240000.0, "ARV HIGH": 244800.0, "ARV SOURCE": "ZILLOW"}
     assert f.apply({"ARV HIGH": "", "ARV LOW": "", "ZILLOW": ""}) == {"ARV SOURCE": ""}
@@ -44,7 +44,7 @@ def test_process_fills_and_places_source_after_arv_high():
     assert rows["1 HasHigh"]["SPREAD CHECK"] == QUALIFIED
 
     assert rows["2 LowOnly"]["ARV HIGH"] == 255000.0
-    assert rows["2 LowOnly"]["ARV SOURCE"] == "ARV LOW +2%"
+    assert rows["2 LowOnly"]["ARV SOURCE"] == "WP"
     assert rows["2 LowOnly"]["SPREAD"] == 155000.0
     assert rows["2 LowOnly"]["SPREAD CHECK"] == QUALIFIED
 
@@ -61,7 +61,7 @@ def test_process_fills_and_places_source_after_arv_high():
     assert "5 LowFails" not in rows
     assert "6 ZillowFails" not in rows
     assert res.counts == {QUALIFIED: 3, FAILED: 2, NEEDS_DATA: 1}
-    assert res.arv_sources == {"WP": 1, "ARV LOW +2%": 2, "ZILLOW": 2, "(none)": 1}
+    assert res.arv_sources == {"WP": 3, "ZILLOW": 2, "(none)": 1}
 
 
 def test_missing_fill_column_fails_clearly():
@@ -76,4 +76,4 @@ def test_filled_values_written_as_money(tmp_path):
     row2 = {h: c.value for h, c in zip(hdr, ws[3])}  # 2 LowOnly
     assert row2["ARV HIGH"] == 255000
     assert ws.cell(3, hdr.index("ARV HIGH") + 1).number_format == '"$"#,##0.00'
-    assert row2["ARV SOURCE"] == "ARV LOW +2%"
+    assert row2["ARV SOURCE"] == "WP"

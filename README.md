@@ -12,7 +12,7 @@ Every run downloads the live sheet, so it picks up each week's new rows automati
 | Situation | What happens | `ARV SOURCE` |
 |---|---|---|
 | ARV HIGH already filled in | Left as-is | `WP` |
-| ARV HIGH blank, ARV LOW filled in | ARV HIGH = ARV LOW + 2% | `ARV LOW +2%` |
+| ARV HIGH blank, ARV LOW filled in | ARV HIGH = ARV LOW + 2% | `WP` |
 | No ARV at all, ZILLOW filled in | ARV LOW = ZILLOW, then ARV HIGH = ARV LOW + 2% | `ZILLOW` |
 | None of the above | Left blank | blank |
 

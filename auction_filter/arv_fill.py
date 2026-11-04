@@ -17,7 +17,7 @@ DEFAULTS = {
     "markup": 0.02,
     "source_column": "ARV SOURCE",
     "label_existing": "WP",
-    "label_from_low": "ARV LOW +2%",
+    "label_from_low": "WP",
     "label_zillow": "ZILLOW",
 }
 

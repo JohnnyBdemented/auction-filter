@@ -1,0 +1,23 @@
+# Auction Filter configuration.
+# Edit these values to change what gets filtered; no code changes needed.
+
+# The Google Sheet ID (the long string in the sheet's URL between /d/ and /edit).
+# The sheet must be shared as "Anyone with the link can view".
+sheet_id = "1KFSSFXlT895OrRUW-KGHK3i9PaPCdhtw9LUKkDDiA-Q"
+
+# Where the finished investor spreadsheet is written.
+output = "output/investor_list.xlsx"
+
+# One [[tabs]] block per tab to process. Add more blocks to process more tabs;
+# each becomes its own tab in the output file.
+[[tabs]]
+name = "CANCELED"
+debt_column = "DEBT"
+arv_column = "ARV HIGH"
+# Minimum required gap: ARV HIGH - DEBT must be at least this much.
+min_spread = 150000
+# Rows missing DEBT or ARV HIGH can't be evaluated.
+#   "include" = keep them (flagged as NEEDS DATA)
+#   "exclude" = drop them
+#   "separate" = put them on their own "<tab> - Needs Data" tab
+missing_data = "include"

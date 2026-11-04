@@ -25,6 +25,8 @@ def main(argv=None) -> int:
         c = res.counts
         print(f"  {sum(c.values())} rows: {c[QUALIFIED]} qualified, {c[FAILED]} failed "
               f"(dropped), {c[NEEDS_DATA]} missing data ({tab.get('missing_data', 'include')})")
+        if res.arv_sources:
+            print("  ARV source: " + ", ".join(f"{k} {v}" for k, v in res.arv_sources.most_common()))
         results.append(res)
 
     out = write_workbook(results, args.output or cfg["output"])

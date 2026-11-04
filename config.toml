@@ -21,3 +21,17 @@ min_spread = 150000
 #   "exclude" = drop them
 #   "separate" = put them on their own "<tab> - Needs Data" tab
 missing_data = "include"
+
+# Fill in missing ARV values before the spread check (runs on every import):
+#   ARV HIGH present            -> kept as-is,                          ARV SOURCE = label_existing
+#   ARV HIGH blank, ARV LOW set -> ARV HIGH = ARV LOW + markup,         ARV SOURCE = label_from_low
+#   no ARV at all, ZILLOW set   -> ARV LOW = ZILLOW, ARV HIGH = +markup, ARV SOURCE = label_zillow
+[tabs.arv_fill]
+enabled = true
+low_column = "ARV LOW"
+zillow_column = "ZILLOW"
+markup = 0.02            # 2%
+source_column = "ARV SOURCE"
+label_existing = "WP"
+label_from_low = "ARV LOW +2%"
+label_zillow = "ZILLOW"

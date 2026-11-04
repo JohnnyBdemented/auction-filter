@@ -5,7 +5,8 @@ from auction_filter.output import write_workbook
 from auction_filter.process import process_tab
 from auction_filter.rules import FAILED, NEEDS_DATA, QUALIFIED, SpreadRule, to_number
 
-CFG = {"debt_column": "DEBT", "arv_column": "ARV HIGH", "min_spread": 150000}
+CFG = {"debt_column": "DEBT", "arv_column": "ARV HIGH", "min_spread": 150000,
+       "arv_fill": {"enabled": False}}
 
 ROWS = [
     ["ADDRESS", "DEBT", "ARV\nHIGH"],          # header with a line break, like the real sheet

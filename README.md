@@ -3,9 +3,25 @@
 Pulls tabs from the auction-list Google Sheet and builds an investor spreadsheet
 containing only properties with enough equity spread.
 
-## Current rule
+## Current rules
 
-For each row: **SPREAD = ARV HIGH − DEBT**. A row is:
+Every run downloads the live sheet, so it picks up each week's new rows automatically.
+
+### Step 1: fill in missing ARV values
+
+| Situation | What happens | `ARV SOURCE` |
+|---|---|---|
+| ARV HIGH already filled in | Left as-is | `WP` |
+| ARV HIGH blank, ARV LOW filled in | ARV HIGH = ARV LOW + 2% | `ARV LOW +2%` |
+| No ARV at all, ZILLOW filled in | ARV LOW = ZILLOW, then ARV HIGH = ARV LOW + 2% | `ZILLOW` |
+| None of the above | Left blank | blank |
+
+`ARV SOURCE` is inserted right after `ARV HIGH`. The markup and labels are set in `config.toml`
+under `[tabs.arv_fill]`.
+
+### Step 2: spread check
+
+For each row: **SPREAD = ARV HIGH − DEBT** (using filled-in values from step 1). A row is:
 
 | SPREAD CHECK | Meaning | In output? |
 |---|---|---|
@@ -13,7 +29,7 @@ For each row: **SPREAD = ARV HIGH − DEBT**. A row is:
 | `FAILED` | SPREAD < $150,000 | No, dropped |
 | `NEEDS DATA` | DEBT or ARV HIGH is blank | Configurable (`missing_data`), currently yes (yellow) |
 
-Two columns, `SPREAD` and `SPREAD CHECK`, are added to the end of each row.
+`SPREAD` and `SPREAD CHECK` are added to the end of each row.
 
 ## Setup (once)
 

@@ -31,7 +31,10 @@ def _write_sheet(wb, title: str, header: list[str], rows: list[list]) -> None:
     ws.append(header)
     for c in ws[1]:
         c.font = Font(bold=True)
-    money_cols = {i for i, h in enumerate(header) if any(k in h.upper() for k in MONEY_HINTS)}
+    money_cols = {
+        i for i, h in enumerate(header)
+        if any(k in h.upper() for k in MONEY_HINTS) and "SOURCE" not in h.upper()
+    }
     status_col = len(header) - 1
     for row in rows:
         values = [

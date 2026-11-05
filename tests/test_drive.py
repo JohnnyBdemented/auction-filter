@@ -55,8 +55,10 @@ def test_fetch_tab_uses_gid_and_rejects_unknown_tab(monkeypatch):
         return TABS_HTML.encode() if "htmlview" in url else b'"ADDRESS","DEBT"\n"1 A ST","5"\n'
 
     monkeypatch.setattr(fetch, "_get", fake_get)
+    monkeypatch.setattr(fetch, "_xlsx_cache", {})
+    # (the .xlsx download here isn't a real workbook, so it falls back to the CSV alone)
     assert fetch.fetch_tab("S", "canceled") == [["ADDRESS", "DEBT"], ["1 A ST", "5"]]
-    assert calls[-1].endswith("gid=333")
+    assert any(c.endswith("gid=333") for c in calls)
     # Google would silently return the first tab for this; we must refuse instead.
     with pytest.raises(TabNotFound, match="ACTIVE, PENDING/UNKNOWN, CANCELED"):
         fetch.fetch_tab("S", "SOLD")
@@ -73,6 +75,72 @@ def test_read_xlsx_missing_tab_and_time_cells(tmp_path):
     assert fetch.read_file(str(p), "canceled") == [["SALE DATE", "SALE TIME"], ["26-Jun-26", "11:00 AM"]]
     with pytest.raises(TabNotFound):
         fetch.read_file(str(p), "SOLD")
+
+
+def test_cell_text_formats():
+    assert fetch._cell_text(224700, '"$"#,##0.00') == "$224,700.00"
+    assert fetch._cell_text(-5, '"$"#,##0.00') == "-$5.00"
+    assert fetch._cell_text(6381, "000000") == "006381"
+    assert fetch._cell_text(datetime(2026, 11, 5)) == "5-Nov-26"
+    assert fetch._cell_text(datetime(1899, 12, 30, 14, 0)) == "2:00 PM"
+    assert fetch._cell_text(97426.0) == "97426"
+    assert fetch._cell_text("$44-ISH", '"$"#,##0.00') == "$44-ISH"
+
+
+def test_fill_blanks_recovers_text_the_csv_dropped():
+    csv_rows = [["ADDRESS", "DEBT", "ZILLOW"],
+                ["1 A ST", "", "$500,000.00"],
+                ["2 B ST", "$100,000.00", ""]]
+    xlsx_rows = [["ADDRESS", "ZILLOW", "DEBT"],          # different column order is fine
+                 ["", "", ""],                          # blank rows are skipped
+                 ["1 A ST", "$500,000.00", "$44-ISH"],
+                 ["2 B ST", "NO EST", "$100,000.00"]]
+    rows, filled, problem = fetch.fill_blanks(csv_rows, xlsx_rows)
+    assert problem is None and filled == 2
+    assert rows == [["ADDRESS", "DEBT", "ZILLOW"],
+                    ["1 A ST", "$44-ISH", "$500,000.00"],
+                    ["2 B ST", "$100,000.00", "NO EST"]]
+
+
+def test_fill_blanks_refuses_when_rows_dont_line_up():
+    csv_rows = [["ADDRESS", "DEBT"], ["1 A ST", ""], ["2 B ST", ""]]
+    shifted = [["ADDRESS", "DEBT"], ["2 B ST", "$9"], ["1 A ST", "$1"]]
+    rows, filled, problem = fetch.fill_blanks(csv_rows, shifted)
+    assert rows == csv_rows and filled == 0 and "line up" in problem
+    short = [["ADDRESS", "DEBT"], ["1 A ST", "$1"]]
+    rows, filled, problem = fetch.fill_blanks(csv_rows, short)
+    assert rows == csv_rows and filled == 0 and "row counts" in problem
+
+
+def test_fill_blanks_skips_error_cells():
+    rows, filled, _ = fetch.fill_blanks([["ADDRESS", "TS"], ["1 A ST", ""]],
+                                        [["ADDRESS", "TS"], ["1 A ST", "#VALUE!"]])
+    assert filled == 0 and rows[1] == ["1 A ST", ""]
+    # An error cell in the .xlsx where the CSV has a value is not a misalignment.
+    rows, filled, problem = fetch.fill_blanks([["ADDRESS", "TS", "DEBT"], ["1 A ST", "1831630095", ""]],
+                                              [["ADDRESS", "TS", "DEBT"], ["1 A ST", "#VALUE!", "$44-ISH"]])
+    assert problem is None and filled == 1 and rows[1] == ["1 A ST", "1831630095", "$44-ISH"]
+
+
+def test_fetch_tab_recovers_from_real_xlsx(monkeypatch, tmp_path):
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "CANCELED"
+    ws.append(["ADDRESS", "DEBT"])
+    ws.append(["1 A ST", "$44-ISH"])
+    xp = tmp_path / "s.xlsx"
+    wb.save(xp)
+
+    def fake_get(url):
+        if "htmlview" in url:
+            return TABS_HTML.encode()
+        if "format=xlsx" in url:
+            return xp.read_bytes()
+        return b'"ADDRESS","DEBT"\n"1 A ST",""\n'
+
+    monkeypatch.setattr(fetch, "_get", fake_get)
+    monkeypatch.setattr(fetch, "_xlsx_cache", {})
+    assert fetch.fetch_tab("S2", "CANCELED") == [["ADDRESS", "DEBT"], ["1 A ST", "$44-ISH"]]
 
 
 H = ["ADDRESS", "ZIP", "SALE DATE", "DEBT", "ARV LOW", "ARV HIGH", "ZILLOW"]

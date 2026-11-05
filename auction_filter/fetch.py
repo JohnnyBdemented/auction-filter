@@ -3,12 +3,14 @@
 Everything here works without a Google login, as long as the folder/sheet is shared as
 "Anyone with the link can view".
 """
+import atexit
 import csv
 import html
 import io
 import re
 import tempfile
 import urllib.request
+import warnings
 from dataclasses import dataclass
 from datetime import date, datetime, time
 from pathlib import Path
@@ -16,7 +18,12 @@ from pathlib import Path
 FOLDER_URL = "https://drive.google.com/embeddedfolderview?id={folder_id}"
 SHEET_TABS_URL = "https://docs.google.com/spreadsheets/d/{sheet_id}/htmlview"
 TAB_CSV_URL = "https://docs.google.com/spreadsheets/d/{sheet_id}/gviz/tq?tqx=out:csv&gid={gid}"
+SHEET_XLSX_URL = "https://docs.google.com/spreadsheets/d/{sheet_id}/export?format=xlsx"
 FILE_DOWNLOAD_URL = "https://drive.usercontent.google.com/download?id={file_id}&export=download&confirm=t"
+
+_tmp = tempfile.TemporaryDirectory(prefix="auction-filter-")
+atexit.register(_tmp.cleanup)
+_xlsx_cache: dict[str, Path] = {}
 
 GOOGLE_SHEET = "application/vnd.google-apps.spreadsheet"
 FOLDER = "application/vnd.google-apps.folder"
@@ -110,17 +117,100 @@ def _js_unescape(s: str) -> str:
 def fetch_tab(sheet_id: str, tab: str) -> list[list[str]]:
     """Download one tab as rows of strings. Raises TabNotFound if the tab doesn't exist.
 
-    (Google's CSV export silently returns the FIRST tab for an unknown tab name, so the tab
-    is looked up by its exact name first and then downloaded by its internal id.)
+    Two Google quirks are handled here:
+    * The CSV export silently returns the FIRST tab for an unknown tab name, so the tab is
+      looked up by exact name first and downloaded by its internal id (gid).
+    * The CSV export blanks any cell whose type doesn't match the rest of its column, e.g.
+      text notes like "$44-ISH" or "NO EST" in a money column. The CSV is still the main
+      source (it formats numbers/dates exactly as displayed), but those blanks are filled
+      from the full .xlsx download of the same sheet.
     """
     tabs = sheet_tabs(sheet_id)
-    match = next((gid for name, gid in tabs.items() if name.strip().upper() == tab.strip().upper()), None)
+    match = next(((name, gid) for name, gid in tabs.items()
+                  if name.strip().upper() == tab.strip().upper()), None)
     if match is None:
         raise TabNotFound(f"No tab named '{tab}'. Tabs in this sheet: {', '.join(tabs)}")
-    text = _get(TAB_CSV_URL.format(sheet_id=sheet_id, gid=match)).decode("utf-8")
+    real_name, gid = match
+    text = _get(TAB_CSV_URL.format(sheet_id=sheet_id, gid=gid)).decode("utf-8")
     if text.lstrip().startswith("<"):
         raise RuntimeError(f"Google returned a web page instead of data for tab '{tab}'.")
-    return parse_csv(text)
+    csv_rows = parse_csv(text)
+
+    try:
+        xlsx_rows = read_file(str(_sheet_xlsx(sheet_id)), real_name)
+    except Exception as e:  # network trouble etc.: the CSV alone is still usable
+        print(f"  WARNING: could not download the full .xlsx to recover dropped cells ({e}); "
+              "some text notes may be missing")
+        return csv_rows
+    rows, filled, problem = fill_blanks(csv_rows, xlsx_rows)
+    if problem:
+        print(f"  WARNING: {problem}; using the CSV export only, so some text notes may be missing")
+    elif filled:
+        print(f"  recovered {filled} cells that Google's CSV export dropped")
+    return rows
+
+
+def _sheet_xlsx(sheet_id: str) -> Path:
+    """Download a Google Sheet as .xlsx once per run (shared by all tabs)."""
+    if sheet_id not in _xlsx_cache:
+        p = Path(_tmp.name) / f"{sheet_id}.xlsx"
+        p.write_bytes(_get(SHEET_XLSX_URL.format(sheet_id=sheet_id)))
+        _xlsx_cache[sheet_id] = p
+    return _xlsx_cache[sheet_id]
+
+
+ERROR_VALUES = {"#VALUE!", "#N/A", "#REF!", "#DIV/0!", "#NAME?", "#NUM!", "#NULL!", "#ERROR!"}
+
+
+def fill_blanks(csv_rows: list[list[str]], xlsx_rows: list[list[str]]) -> tuple[list[list[str]], int, str | None]:
+    """Fill cells that are blank in csv_rows from the same cell in xlsx_rows.
+
+    Rows are paired in order after skipping fully blank rows; columns are paired by header name.
+    Returns (rows, cells filled, problem). If the two don't line up row-for-row, nothing is
+    filled and problem explains why, so data from different rows can never be mixed.
+    """
+    norm = lambda h: " ".join(h.split()).upper()
+    if not csv_rows or not xlsx_rows:
+        return csv_rows, 0, None
+    ch, xh = [norm(h) for h in csv_rows[0]], [norm(h) for h in xlsx_rows[0]]
+    xpos: dict[str, int] = {}
+    for i, h in enumerate(xh):
+        if h and h not in xpos:
+            xpos[h] = i
+    cols = [(i, xpos[h]) for i, h in enumerate(ch) if h in xpos and ch.index(h) == i]
+
+    nonblank = lambda r: any(c.strip() for c in r)
+    cdata = [r for r in csv_rows[1:] if nonblank(r)]
+    xdata = [r for r in xlsx_rows[1:] if nonblank(r)]
+    if len(cdata) != len(xdata):
+        return csv_rows, 0, f"CSV and .xlsx downloads have different row counts ({len(cdata)} vs {len(xdata)})"
+
+    # Text cells must be identical in both downloads; if not, the rows don't line up.
+    get = lambda r, i: r[i] if i < len(r) else ""
+    for n, (cr, xr) in enumerate(zip(cdata, xdata), start=1):
+        for ci, xi in cols:
+            cv, xv = get(cr, ci).strip(), get(xr, xi).strip()
+            if (cv and xv and xv not in ERROR_VALUES and not _looks_numeric(xv)
+                    and " ".join(cv.split()) != " ".join(xv.split())):
+                return csv_rows, 0, f"CSV and .xlsx downloads don't line up (data row {n}, column {ch[ci]})"
+
+    filled = 0
+    out = [list(csv_rows[0])]
+    for cr, xr in zip(cdata, xdata):
+        row = list(cr) + [""] * (len(ch) - len(cr))
+        for ci, xi in cols:
+            xv = get(xr, xi)
+            if not row[ci].strip() and xv.strip() and xv.strip() not in ERROR_VALUES:
+                row[ci] = xv
+                filled += 1
+        out.append(row)
+    return out, filled, None
+
+
+def _looks_numeric(v: str) -> bool:
+    """Numbers, dates and times: their formatting can legitimately differ between downloads."""
+    return bool(re.fullmatch(
+        r"[-$(]*[\d,.]+%?\)?|\d{1,2}[-/][A-Za-z\d]{1,3}[-/]\d{2,4}|\d{1,2}:\d{2}( ?[AaPp][Mm])?", v))
 
 
 # ---------- Local files ----------
@@ -132,32 +222,48 @@ def read_file(path: str, sheet: str | None = None) -> list[list[str]]:
             return parse_csv(f.read())
     from openpyxl import load_workbook
 
-    wb = load_workbook(path, read_only=True, data_only=True)
-    try:
-        if sheet:
-            names = {n.strip().upper(): n for n in wb.sheetnames}
-            if sheet.strip().upper() not in names:
-                raise TabNotFound(f"No tab named '{sheet}'. Tabs in this file: {', '.join(wb.sheetnames)}")
-            ws = wb[names[sheet.strip().upper()]]
-        else:
-            ws = wb.worksheets[0]
-        rows = [[_cell_text(v) for v in r] for r in ws.iter_rows(values_only=True)]
-    finally:
-        wb.close()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # openpyxl complains about odd cell formats; harmless
+        wb = load_workbook(path, read_only=True, data_only=True)
+        try:
+            if sheet:
+                names = {n.strip().upper(): n for n in wb.sheetnames}
+                if sheet.strip().upper() not in names:
+                    raise TabNotFound(f"No tab named '{sheet}'. Tabs in this file: {', '.join(wb.sheetnames)}")
+                ws = wb[names[sheet.strip().upper()]]
+            else:
+                ws = wb.worksheets[0]
+            rows = [[_cell_text(c.value, getattr(c, "number_format", "General")) for c in r]
+                    for r in ws.iter_rows()]
+        finally:
+            wb.close()
     return _trim(rows)
 
 
-def _cell_text(v) -> str:
+def _cell_text(v, fmt: str = "General") -> str:
+    """Render an .xlsx cell value roughly the way Google Sheets displays it."""
+    fmt = fmt or "General"
     if v is None:
         return ""
+    if isinstance(v, bool):
+        return "TRUE" if v else "FALSE"
+    if isinstance(v, str):
+        return v
     if isinstance(v, time):
         return v.strftime("%I:%M %p").lstrip("0")
-    if isinstance(v, datetime) and v.time() != time(0) and v.date() == date(1899, 12, 30):
+    if isinstance(v, datetime) and v.date() == date(1899, 12, 30):
         return v.strftime("%I:%M %p").lstrip("0")  # Excel time-only value
     if isinstance(v, (datetime, date)):
-        return v.strftime("%d-%b-%y")
-    if isinstance(v, float) and v.is_integer():
-        return str(int(v))
+        return f"{v.day}-{v:%b-%y}"  # 5-Nov-26, matching Google's display
+    if isinstance(v, (int, float)):
+        if "$" in fmt:
+            return f"-${-v:,.2f}" if v < 0 else f"${v:,.2f}"
+        if "%" in fmt:
+            return f"{v * 100:g}%"
+        if re.fullmatch(r"0+", fmt) and float(v).is_integer():
+            return str(int(v)).zfill(len(fmt))  # e.g. ID 006381
+        if isinstance(v, float) and v.is_integer():
+            return str(int(v))
     return str(v)
 
 

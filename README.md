@@ -1,18 +1,27 @@
 # Auction Filter
 
-Pulls tabs from the auction-list Google Sheet and builds an investor spreadsheet
-containing only properties with enough equity spread.
+Reads the weekly auction-list spreadsheets from a Google Drive folder and builds an investor
+spreadsheet containing only properties with enough equity spread.
+
+## Weekly workflow
+
+1. Put the new week's auction spreadsheet in the Drive folder (`drive_folder_id` in `config.toml`).
+   Any name works, even the same name as last week's: Drive keeps them as separate files.
+   Google Sheets, `.xlsx` and `.csv` files are all read; other files are skipped with a warning.
+2. Run the program (see **Run** below).
+
+The folder must be shared as **Anyone with the link can view**. No Google login is needed.
 
 ## Current rules
 
-Every run downloads the live sheet, so it picks up each week's new rows automatically.
-
 ### Step 1: merge with history and remove duplicates
 
-Each run combines:
-1. `data/<TAB>_history.csv`: every property seen on earlier runs
-2. The live Google Sheet tab
-3. Any `extra_sources` listed in `config.toml` (other Google Sheets, or local `.xlsx`/`.csv` files)
+Each run combines, oldest first:
+1. `data/<TAB>_history.csv`: every property kept on earlier runs
+2. The tab (e.g. `CANCELED`) from every spreadsheet in the Drive folder. Files the program saw
+   for the first time on a later run count as newer (tracked in `data/folder_files.json`).
+   A file without that tab is skipped with a warning.
+3. Optional `sheet_id` and any `extra_sources` in `config.toml` (other Google Sheets or local files)
 
 Rows for the same property (same **ADDRESS + ZIP**, ignoring case, spacing and punctuation)
 are collapsed to the one with the **latest SALE DATE**. On a tie, the most recently imported data
@@ -23,7 +32,7 @@ After duplicates are removed, properties whose sale date is more than `max_sale_
 (currently **8**) months before today are dropped, from the output and from the history.
 Rows with a blank or unreadable sale date are kept. `--today YYYY-MM-DD` overrides today's date.
 
-To start fresh, delete `data/<TAB>_history.csv`. To use only the current sheet, set
+To start fresh, delete the `data` folder. To use only the current sheet, set
 `keep_history = false` under `[tabs.dedupe]`.
 
 ### Step 2: fill in missing ARV values
@@ -58,8 +67,6 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-The Google Sheet must be shared as **Anyone with the link can view**. No Google login is needed.
-
 ## Run
 
 ```
@@ -70,7 +77,7 @@ Writes `output/investor_list.xlsx`. Options: `--config other.toml`, `--output pa
 
 ## Changing the rules
 
-Edit `config.toml`: the sheet ID, the minimum spread, which columns to compare, and how to
+Edit `config.toml`: the Drive folder, the minimum spread, which columns to compare, and how to
 handle rows with missing data. To process another tab, copy the `[[tabs]]` block and change
 `name`. Each tab becomes its own tab in the output.
 

@@ -1,20 +1,52 @@
 """Command line entry point:  python -m auction_filter [--config config.toml] [--output file.xlsx]"""
 import argparse
+import json
 import tomllib
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from . import merge
-from .fetch import fetch_tab, read_file
+from .fetch import DriveFile, TabNotFound, fetch_tab, list_folder, read_drive_file, read_file
 from .output import write_workbook
 from .process import process_tab
 from .rules import FAILED, NEEDS_DATA, QUALIFIED
 
 
-def load_sources(cfg: dict, tab: dict) -> list[list[list[str]]]:
-    """This week's data: the main sheet's tab, then any extra sources listed for the tab."""
-    tables = [fetch_tab(cfg["sheet_id"], tab["name"])]
-    print(f"  main sheet: {len(tables[0]) - 1} rows")
+def folder_files_oldest_first(folder_id: str, data_dir: Path) -> list[DriveFile]:
+    """List the Drive folder, ordered by when this program first saw each file.
+
+    Drive's public folder view has no reliable modified dates, so arrival order is tracked in
+    data/folder_files.json. Files added later count as newer and win duplicate ties.
+    """
+    files = list_folder(folder_id)
+    seen_path = data_dir / "folder_files.json"
+    seen = json.loads(seen_path.read_text(encoding="utf-8")) if seen_path.exists() else {}
+    now = datetime.now().isoformat(timespec="seconds")
+    next_order = max((v["order"] for v in seen.values()), default=0) + 1
+    for f in files:  # files new on this run share one arrival number; Drive's listing order breaks the tie
+        if f.id not in seen:
+            seen[f.id] = {"order": next_order, "first_seen": now, "name": f.name}
+    seen_path.parent.mkdir(parents=True, exist_ok=True)
+    seen_path.write_text(json.dumps(seen, indent=2), encoding="utf-8")
+    index = {f.id: i for i, f in enumerate(files)}
+    return sorted(files, key=lambda f: (seen[f.id]["order"], index[f.id]))
+
+
+def load_sources(cfg: dict, tab: dict, folder_files: list[DriveFile]) -> list[list[list[str]]]:
+    """This week's data for one tab, oldest source first: Drive folder files, main sheet, extras."""
+    tables = []
+    for f in folder_files:
+        try:
+            t = read_drive_file(f, tab["name"])
+        except TabNotFound as e:
+            print(f"  WARNING: skipped '{f.name}': {e}")
+            continue
+        print(f"  folder file '{f.name}': {len(t) - 1} rows")
+        tables.append(t)
+    if cfg.get("sheet_id"):
+        t = fetch_tab(cfg["sheet_id"], tab["name"])
+        print(f"  main sheet: {len(t) - 1} rows")
+        tables.append(t)
     for src in tab.get("extra_sources", []):
         if "file" in src:
             t = read_file(src["file"], src.get("sheet"))
@@ -24,6 +56,8 @@ def load_sources(cfg: dict, tab: dict) -> list[list[list[str]]]:
             label = f"sheet {src['sheet_id'][:10]}..."
         print(f"  {label}: {len(t) - 1} rows")
         tables.append(t)
+    if not tables:
+        raise SystemExit(f"No data found for tab '{tab['name']}' in any source. Check config.toml.")
     return tables
 
 
@@ -40,10 +74,15 @@ def main(argv=None) -> int:
         cfg = tomllib.load(f)
     data_dir = Path(cfg.get("data_dir", "data"))
 
+    folder_files = []
+    if cfg.get("drive_folder_id"):
+        folder_files = folder_files_oldest_first(cfg["drive_folder_id"], data_dir)
+        print(f"Drive folder: {len(folder_files)} file(s)")
+
     results = []
     for tab in cfg["tabs"]:
         print(f"Fetching '{tab['name']}'...")
-        tables = load_sources(cfg, tab)
+        tables = load_sources(cfg, tab, folder_files)
 
         dd = tab.get("dedupe", {})
         history_path = data_dir / f"{tab['name']}_history.csv"

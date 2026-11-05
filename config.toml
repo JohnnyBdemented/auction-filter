@@ -1,9 +1,14 @@
 # Auction Filter configuration.
 # Edit these values to change what gets filtered; no code changes needed.
 
-# The Google Sheet ID (the long string in the sheet's URL between /d/ and /edit).
-# The sheet must be shared as "Anyone with the link can view".
-sheet_id = "1KFSSFXlT895OrRUW-KGHK3i9PaPCdhtw9LUKkDDiA-Q"
+# The Google Drive folder that holds the weekly auction spreadsheets (the long string in
+# the folder's URL after /folders/). Must be shared as "Anyone with the link can view".
+# Every spreadsheet in it is read on each run, whatever its name: Google Sheets, .xlsx or .csv.
+# Files added later count as newer when two rows for the same property tie on sale date.
+drive_folder_id = "173Gmt5OdcQ6W7i9AFEbBhhXrASQzRMFQ"  # Auction-Folder
+
+# Optional: also read one specific Google Sheet (the string between /d/ and /edit in its URL).
+# sheet_id = ""
 
 # Where the finished investor spreadsheet is written.
 output = "output/investor_list.xlsx"

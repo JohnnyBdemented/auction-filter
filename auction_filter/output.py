@@ -36,11 +36,14 @@ def _write_sheet(wb, title: str, header: list[str], rows: list[list]) -> None:
         if any(k in h.upper() for k in MONEY_HINTS) and "SOURCE" not in h.upper()
     }
     status_col = len(header) - 1
+    widest = [len(h) for h in header]  # widest displayed text per column
     for row in rows:
         values = [
             (to_number(v) if i in money_cols and isinstance(v, str) and to_number(v) is not None else v)
             for i, v in enumerate(row)
         ]
+        for i, v in enumerate(values[:len(header)]):
+            widest[i] = max(widest[i], _display_len(v, i in money_cols))
         ws.append(values)
         r = ws.max_row
         for i in money_cols:
@@ -50,5 +53,19 @@ def _write_sheet(wb, title: str, header: list[str], rows: list[list]) -> None:
             ws.cell(r, status_col + 1).fill = fill
     ws.freeze_panes = "A2"
     ws.auto_filter.ref = ws.dimensions
-    for i, h in enumerate(header, start=1):
-        ws.column_dimensions[get_column_letter(i)].width = max(10, min(30, len(h) + 4))
+    # Fit each column to its widest value so numbers never show as ##### (Excel's
+    # "too narrow" marker). Very long notes are capped so the sheet stays usable.
+    for i, w in enumerate(widest, start=1):
+        ws.column_dimensions[get_column_letter(i)].width = min(MAX_WIDTH, max(8, w + 3))
+
+
+MAX_WIDTH = 45
+
+
+def _display_len(v, money: bool) -> int:
+    """Length of the value as Excel will display it."""
+    if v is None:
+        return 0
+    if money and isinstance(v, (int, float)):
+        return len(f"${v:,.2f}") + (1 if v < 0 else 0)
+    return max((len(line) for line in str(v).splitlines()), default=0)

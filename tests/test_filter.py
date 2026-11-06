@@ -61,3 +61,16 @@ def test_workbook_output(tmp_path):
     assert ws["B2"].value == 100000  # money stored as numbers, not text
     assert ws["D2"].value == 150000
     assert ws["E2"].value == QUALIFIED
+
+
+def test_money_columns_wide_enough_to_display(tmp_path):
+    rows = [["ADDRESS", "DEBT", "ZILLOW", "ARV HIGH", "NOTES"],
+            ["1 A ST", "$1,325,000.00", "$12,450,000.00", "$15,000,000.00", "x" * 200]]
+    res = process_tab("T", rows, {**CFG, "missing_data": "include"})
+    ws = load_workbook(write_workbook([res], str(tmp_path / "o.xlsx")))["T"]
+    hdr = [c.value for c in ws[1]]
+    width = lambda name: ws.column_dimensions[chr(ord("A") + hdr.index(name))].width
+    for col, shown in [("DEBT", "$1,325,000.00"), ("ZILLOW", "$12,450,000.00"),
+                       ("ARV HIGH", "$15,000,000.00"), ("SPREAD", "$13,675,000.00")]:
+        assert width(col) > len(shown), col  # otherwise Excel shows #####
+    assert width("NOTES") <= 45  # long notes are capped

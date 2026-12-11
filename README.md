@@ -13,8 +13,8 @@ spreadsheet. Every Monday at about 6 AM Pacific, `weeklyJob` runs these steps:
    `Auction List - YYYY-MM-DD`. The original is only ever copied, never edited.
 2. **Filter.** It reads every Google Sheet in Auction-Folder and applies the rules below.
    Copies are ordered oldest first by the date in their names.
-3. **Publish.** It replaces the contents of the output sheet **Auction Filter - Investor List
-   (80K+)**. The sheet ID never changes, and Serendipity reads this sheet through the API. The
+3. **Publish.** It replaces the contents of the output sheet **Auction Filter - Investor List**.
+   The sheet ID never changes, and Serendipity reads this sheet through the API. The
    script refuses to write to the Rain City original or to any sheet it reads from. Keep the
    output sheet **outside** Auction-Folder.
 
@@ -78,8 +78,8 @@ For each row: **SPREAD = ARV HIGH − DEBT** (using filled-in values from step 2
 
 | SPREAD CHECK | Meaning | In output? |
 |---|---|---|
-| `QUALIFIED` | SPREAD ≥ $80,000 (`min_spread` in `config.toml`) | Yes (green) |
-| `FAILED` | SPREAD < $80,000 | No, dropped |
+| `QUALIFIED` | SPREAD ≥ $60,000 (`min_spread` in `config.toml`) | Yes (green) |
+| `FAILED` | SPREAD < $60,000 | No, dropped |
 | `NEEDS DATA` | DEBT or ARV HIGH is blank | Configurable (`missing_data`), currently yes (yellow) |
 
 `SPREAD` and `SPREAD CHECK` are added to the end of each row.

@@ -28,7 +28,7 @@ const SOURCE_ID = '1gYq48WHE2h-vrOl6iE4CgjD15kqdmtBXBuBMReNDpqM';
 // Auction-Folder in John's Drive: the weekly copies (and any sheets added by hand).
 const FOLDER_ID = '173Gmt5OdcQ6W7i9AFEbBhhXrASQzRMFQ';
 
-// The results sheet: "Auction Filter - Investor List (80K+)". Replaced in place each run,
+// The results sheet: "Auction Filter - Investor List". Replaced in place each run,
 // so its ID never changes. Keep it OUTSIDE Auction-Folder.
 const OUTPUT_ID = '1e-IZOQ0akKa14N2Yl-d0o2cL9qh-jHk-sq3Tg8i3k3s';
 
@@ -45,7 +45,7 @@ const TABS = [
     name: 'CANCELED',
     debtColumn: 'DEBT',
     arvColumn: 'ARV HIGH',
-    minSpread: 80000,           // keep homes where ARV HIGH - DEBT is at least this much
+    minSpread: 60000,           // keep homes where ARV HIGH - DEBT is at least this much
     missingData: 'include',     // homes missing DEBT or ARV: 'include' (flagged NEEDS DATA) or 'exclude'
     maxSaleAgeMonths: 8,        // drop sales more than this many months ago (blank dates are kept)
     dedupe: { enabled: true, keyColumns: ['ADDRESS', 'ZIP'], dateColumn: 'SALE DATE' },

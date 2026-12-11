@@ -28,7 +28,7 @@ name = "CANCELED"
 debt_column = "DEBT"
 arv_column = "ARV HIGH"
 # Minimum required gap: ARV HIGH - DEBT must be at least this much.
-min_spread = 80000
+min_spread = 60000
 # Rows missing DEBT or ARV HIGH can't be evaluated.
 #   "include" = keep them (flagged as NEEDS DATA)
 #   "exclude" = drop them

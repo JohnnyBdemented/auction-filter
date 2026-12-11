@@ -1,0 +1,14 @@
+﻿===== 2026-12-10 20:14:08 weekly run =====
+Drive folder: 2 file(s)
+Fetching 'CANCELED'...
+  recovered 4457 cells that Google's CSV export dropped
+  folder file 'Copy of Auction List - Oregon / SW Washington Rain City Capital': 4141 rows
+  recovered 4457 cells that Google's CSV export dropped
+  folder file 'Auction List - 2026-12-10': 4141 rows
+  history: 349 rows from earlier runs
+  4994 duplicate rows removed -> 3637 unique properties
+  3288 properties with sale date before 10-Apr-26 dropped -> 349 remain
+  349 rows: 111 qualified, 37 failed (dropped), 201 missing data (include)
+  ARV source: (none) 200, WP 125, ZILLOW 24
+Wrote output\investor_list.xlsx
+exit code: 0

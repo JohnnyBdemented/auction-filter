@@ -13,6 +13,14 @@ drive_folder_id = "173Gmt5OdcQ6W7i9AFEbBhhXrASQzRMFQ"  # Auction-Folder
 # Where the finished investor spreadsheet is written.
 output = "output/investor_list.xlsx"
 
+# The Google Sheet the results are also written to (Serendipity reads this one through the API).
+# One fixed sheet: each run replaces its contents, so the ID never changes. It must be shared
+# (Editor) with the service account, and must NOT be inside drive_folder_id. Leave blank to skip.
+output_sheet_id = "1e-IZOQ0akKa14N2Yl-d0o2cL9qh-jHk-sq3Tg8i3k3s"  # Auction Filter - Investor List (80K+)
+
+# Spreadsheets the program must never write to, even by mistake. The Rain City original:
+protected_sheet_ids = ["1gYq48WHE2h-vrOl6iE4CgjD15kqdmtBXBuBMReNDpqM"]
+
 # Where the history of every property seen so far is kept (one CSV per tab).
 # Deleting a history file makes the next run start fresh from the current data.
 data_dir = "data"
@@ -24,7 +32,7 @@ name = "CANCELED"
 debt_column = "DEBT"
 arv_column = "ARV HIGH"
 # Minimum required gap: ARV HIGH - DEBT must be at least this much.
-min_spread = 150000
+min_spread = 80000
 # Rows missing DEBT or ARV HIGH can't be evaluated.
 #   "include" = keep them (flagged as NEEDS DATA)
 #   "exclude" = drop them

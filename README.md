@@ -3,14 +3,36 @@
 Reads the weekly auction-list spreadsheets from a Google Drive folder and builds an investor
 spreadsheet containing only properties with enough equity spread.
 
-## Weekly workflow
+## Weekly workflow (automatic)
 
-1. Put the new week's auction spreadsheet in the Drive folder (`drive_folder_id` in `config.toml`).
-   Any name works, even the same name as last week's: Drive keeps them as separate files.
-   Google Sheets, `.xlsx` and `.csv` files are all read; other files are skipped with a warning.
-2. Run the program (see **Run** below).
+Every Monday, with no PC involved:
 
-The folder must be shared as **Anyone with the link can view**. No Google login is needed.
+1. **~6 AM Pacific: copy.** A Google Apps Script in John's account (`apps_script/weekly_copy.gs`,
+   project "Auction Weekly Copy" at script.google.com) copies the Rain City Capital auction list
+   into the Drive folder as `Auction List - YYYY-MM-DD`. The original is only ever copied, never edited.
+2. **~7 AM Pacific: filter.** The GitHub Actions workflow `.github/workflows/weekly.yml` runs the
+   tests, then the program. It reads every spreadsheet in the folder, applies the rules below, and
+   replaces the contents of the output Google Sheet (`output_sheet_id`). That sheet keeps the same
+   ID every week, and that is the sheet Serendipity reads through the API. The `.xlsx` is also kept
+   for 30 days as a download on the workflow run.
+
+To run it right away, open the repo's **Actions** tab, pick **Weekly auction filter**, and click
+**Run workflow**.
+
+Files can also be added to the folder by hand. Any name works; Google Sheets, `.xlsx` and `.csv`
+are read, other files are skipped with a warning. The folder must be shared as **Anyone with the
+link can view** (no Google login is needed to read it).
+
+### Google Sheet output and the service account
+
+The program writes the output sheet as a Google **service account**. The account is shared
+(Editor) on the output sheet **only**, so it cannot touch the source spreadsheets. Its key goes in
+the GitHub repository secret `GOOGLE_SERVICE_ACCOUNT_JSON` (Settings → Secrets and variables →
+Actions). The program also refuses to write to any spreadsheet it reads from, or to anything listed
+in `protected_sheet_ids`. Keep the output sheet **outside** the Drive folder.
+
+Running locally without that environment variable still works: the `.xlsx` is written and the
+Google Sheet step is skipped with a message.
 
 ## Current rules
 
@@ -53,8 +75,8 @@ For each row: **SPREAD = ARV HIGH − DEBT** (using filled-in values from step 2
 
 | SPREAD CHECK | Meaning | In output? |
 |---|---|---|
-| `QUALIFIED` | SPREAD ≥ $150,000 | Yes (green) |
-| `FAILED` | SPREAD < $150,000 | No, dropped |
+| `QUALIFIED` | SPREAD ≥ $80,000 (`min_spread` in `config.toml`) | Yes (green) |
+| `FAILED` | SPREAD < $80,000 | No, dropped |
 | `NEEDS DATA` | DEBT or ARV HIGH is blank | Configurable (`missing_data`), currently yes (yellow) |
 
 `SPREAD` and `SPREAD CHECK` are added to the end of each row.

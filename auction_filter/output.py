@@ -26,22 +26,32 @@ def write_workbook(results: list[TabResult], path: str) -> Path:
     return out
 
 
+def money_columns(header: list[str]) -> set[int]:
+    """Indexes of the dollar-amount columns (DEBT, ARV HIGH, SPREAD, ...)."""
+    return {
+        i for i, h in enumerate(header)
+        if any(k in h.upper() for k in MONEY_HINTS) and "SOURCE" not in h.upper()
+    }
+
+
+def cell_values(row: list, money_cols: set[int]) -> list:
+    """A row as cell values: dollar text like '$100,000' becomes the number 100000."""
+    return [
+        (to_number(v) if i in money_cols and isinstance(v, str) and to_number(v) is not None else v)
+        for i, v in enumerate(row)
+    ]
+
+
 def _write_sheet(wb, title: str, header: list[str], rows: list[list]) -> None:
     ws = wb.create_sheet(title[:31])
     ws.append(header)
     for c in ws[1]:
         c.font = Font(bold=True)
-    money_cols = {
-        i for i, h in enumerate(header)
-        if any(k in h.upper() for k in MONEY_HINTS) and "SOURCE" not in h.upper()
-    }
+    money_cols = money_columns(header)
     status_col = len(header) - 1
     widest = [len(h) for h in header]  # widest displayed text per column
     for row in rows:
-        values = [
-            (to_number(v) if i in money_cols and isinstance(v, str) and to_number(v) is not None else v)
-            for i, v in enumerate(row)
-        ]
+        values = cell_values(row, money_cols)
         for i, v in enumerate(values[:len(header)]):
             widest[i] = max(widest[i], _display_len(v, i in money_cols))
         ws.append(values)

@@ -199,6 +199,15 @@ def test_folder_run_newer_file_wins_and_bad_files_skipped(monkeypatch, tmp_path)
     assert out["1 A ST"]["ARV HIGH"] == 400000
 
 
+def test_folder_order_uses_date_in_name_with_no_saved_state(monkeypatch, tmp_path):
+    files = [DriveFile("NEW", "Auction List - 2026-12-17", fetch.GOOGLE_SHEET),
+             DriveFile("OLD", "Auction List - 2026-12-10", fetch.GOOGLE_SHEET),
+             DriveFile("MANUAL", "Copy of Auction List", fetch.GOOGLE_SHEET)]
+    monkeypatch.setattr(cli, "list_folder", lambda fid: files)
+    ordered = cli.folder_files_oldest_first("FOLDER", tmp_path / "fresh")
+    assert [f.id for f in ordered] == ["MANUAL", "OLD", "NEW"]
+
+
 def test_folder_with_no_usable_files_fails_clearly(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "list_folder", lambda fid: [DriveFile("PDF", "notes.pdf", "application/pdf")])
     monkeypatch.setattr(cli, "read_drive_file", lambda f, tab: (_ for _ in ()).throw(TabNotFound("nope")))

@@ -3,36 +3,39 @@
 Reads the weekly auction-list spreadsheets from a Google Drive folder and builds an investor
 spreadsheet containing only properties with enough equity spread.
 
-## Weekly workflow (automatic)
+## Weekly workflow (automatic, all in Google)
 
-Every Monday, with no PC involved:
+The live weekly job is a Google Apps Script in John's account: `apps_script/weekly_job.gs`,
+the standalone project "Auction Weekly Copy" at script.google.com. It is not attached to any
+spreadsheet. Every Monday at about 6 AM Pacific, `weeklyJob` runs these steps:
 
-1. **~6 AM Pacific: copy.** A Google Apps Script in John's account (`apps_script/weekly_copy.gs`,
-   project "Auction Weekly Copy" at script.google.com) copies the Rain City Capital auction list
-   into the Drive folder as `Auction List - YYYY-MM-DD`. The original is only ever copied, never edited.
-2. **~7 AM Pacific: filter.** The GitHub Actions workflow `.github/workflows/weekly.yml` runs the
-   tests, then the program. It reads every spreadsheet in the folder, applies the rules below, and
-   replaces the contents of the output Google Sheet (`output_sheet_id`). That sheet keeps the same
-   ID every week, and that is the sheet Serendipity reads through the API. The `.xlsx` is also kept
-   for 30 days as a download on the workflow run.
+1. **Copy.** It copies the Rain City Capital auction list into Auction-Folder as
+   `Auction List - YYYY-MM-DD`. The original is only ever copied, never edited.
+2. **Filter.** It reads every Google Sheet in Auction-Folder and applies the rules below.
+   Copies are ordered oldest first by the date in their names.
+3. **Publish.** It replaces the contents of the output sheet **Auction Filter - Investor List
+   (80K+)**. The sheet ID never changes, and Serendipity reads this sheet through the API. The
+   script refuses to write to the Rain City original or to any sheet it reads from. Keep the
+   output sheet **outside** Auction-Folder.
 
-To run it right away, open the repo's **Actions** tab, pick **Weekly auction filter**, and click
-**Run workflow**.
+To run it right away, open the project, pick `weeklyJob` (or only `runFilter`), and click **Run**.
+The Execution log shows the counts.
 
-Files can also be added to the folder by hand. Any name works; Google Sheets, `.xlsx` and `.csv`
-are read, other files are skipped with a warning. The folder must be shared as **Anyone with the
-link can view** (no Google login is needed to read it).
+The Apps Script has its own copy of the rules (`TABS` at the top of the file). The Python program
+in this repo applies the same rules and is used to check the script:
 
-### Google Sheet output and the service account
+```
+python tools/dump_for_js_check.py %TEMP%\js_check.json
+node tools/apps_script_check.js %TEMP%\js_check.json
+```
 
-The program writes the output sheet as a Google **service account**. The account is shared
-(Editor) on the output sheet **only**, so it cannot touch the source spreadsheets. Its key goes in
-the GitHub repository secret `GOOGLE_SERVICE_ACCOUNT_JSON` (Settings → Secrets and variables →
-Actions). The program also refuses to write to any spreadsheet it reads from, or to anything listed
-in `protected_sheet_ids`. Keep the output sheet **outside** the Drive folder.
+The check must report every cell identical. Run it after changing a rule in either place, and keep
+the dump file out of the repo because it holds real property data. To deploy a change, paste
+the updated `weekly_job.gs` into the Apps Script project and save.
 
-Running locally without that environment variable still works: the `.xlsx` is written and the
-Google Sheet step is skipped with a message.
+The Python program can still be run by hand (see **Run** below). It reads the folder through its
+public link, so the folder must stay shared as **Anyone with the link can view**. Unlike the
+Apps Script, it also reads `.xlsx` and `.csv` files and keeps a local history in `data/`.
 
 ## Current rules
 

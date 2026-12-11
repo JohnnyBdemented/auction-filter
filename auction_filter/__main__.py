@@ -6,7 +6,7 @@ import tomllib
 from datetime import date, datetime
 from pathlib import Path
 
-from . import merge, sheets
+from . import merge
 from .fetch import DriveFile, TabNotFound, fetch_tab, list_folder, read_drive_file, read_file
 from .output import write_workbook
 from .process import process_tab
@@ -32,7 +32,7 @@ def folder_files_oldest_first(folder_id: str, data_dir: Path) -> list[DriveFile]
     """List the Drive folder, oldest first. Files added later win duplicate ties.
 
     Order is decided by the date in the file name first (set by the weekly copy script), so a
-    fresh run with no saved state (such as on GitHub) still gets it right. Files with the same
+    fresh run with no saved state gets it right (the Google script orders them the same way). Files with the same
     name date (or none) fall back to when this program first saw them, tracked in
     data/folder_files.json, because Drive's public folder view has no reliable dates.
     """
@@ -85,8 +85,6 @@ def main(argv=None) -> int:
     p.add_argument("--output", help="Override the output path from the config")
     p.add_argument("--today", type=date.fromisoformat, default=date.today(),
                    help="Pretend today is YYYY-MM-DD (for the sale-date age cutoff)")
-    p.add_argument("--require-sheet", action="store_true",
-                   help="Fail unless the Google Sheet output is configured and updated (used on GitHub)")
     args = p.parse_args(argv)
     today = args.today
 
@@ -138,26 +136,6 @@ def main(argv=None) -> int:
 
     out = write_workbook(results, args.output or cfg["output"])
     print(f"Wrote {out}")
-
-    sheet_id = cfg.get("output_sheet_id", "").strip()
-    if sheet_id:
-        source_ids = {f.id for f in folder_files} | set(cfg.get("protected_sheet_ids", []))
-        if cfg.get("sheet_id"):
-            source_ids.add(cfg["sheet_id"])
-        for tab in cfg["tabs"]:
-            source_ids |= {s["sheet_id"] for s in tab.get("extra_sources", []) if "sheet_id" in s}
-        sheets.check_not_a_source(sheet_id, source_ids)
-        creds = sheets.credentials()
-        if creds is None:
-            msg = f"Google Sheet not updated: {sheets.CREDENTIALS_ENV} is not set."
-            if args.require_sheet:
-                raise SystemExit(msg)
-            print(msg)
-        else:
-            url = sheets.write_google_sheet(results, sheet_id, creds)
-            print(f"Updated Google Sheet {url}")
-    elif args.require_sheet:
-        raise SystemExit("--require-sheet given but output_sheet_id is not set in the config.")
     return 0
 
 

@@ -30,7 +30,8 @@ class FakeWorksheet:
         self.calls.append(("update", len(values)))
 
     def freeze(self, rows):
-        pass
+        self.frozen_rows = rows
+        self.calls.append(("freeze", rows))
 
     def format(self, rng, fmt):
         self.calls.append(("format", rng))
@@ -86,6 +87,8 @@ def test_new_sheet_gets_tab_and_blank_sheet1_removed():
     ws = sh.tabs["CANCELED"]
     assert ws.values[1][:2] == ["1 A ST", 100000]
     assert (ws.row_count, ws.col_count) == (3, 6)
+    assert ws.frozen_rows == 1  # header row stays visible
+    assert ("format", "B2:B3") in ws.calls and ("format", "E2:E3") in ws.calls  # DEBT, SPREAD as $
 
 
 def test_rerun_replaces_old_rows_without_emptying_first():

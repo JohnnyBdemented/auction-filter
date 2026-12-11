@@ -215,6 +215,15 @@ def _looks_numeric(v: str) -> bool:
 
 # ---------- Local files ----------
 
+EXCEL_BAD_TAB_CHARS = re.compile(r"[\\/?*\[\]:]")
+
+
+def excel_tab_name(name: str) -> str:
+    """Tab name as Excel stores it, for matching: Excel can't hold \\ / ? * [ ] : in a tab name,
+    so Google's .xlsx download turns 'PENDING/UNKNOWN' into 'PENDINGUNKNOWN'."""
+    return EXCEL_BAD_TAB_CHARS.sub("", name).strip().upper()
+
+
 def read_file(path: str, sheet: str | None = None) -> list[list[str]]:
     """Read a local .csv or .xlsx file (optionally a named sheet) as rows of strings."""
     if path.lower().endswith(".csv"):
@@ -227,10 +236,10 @@ def read_file(path: str, sheet: str | None = None) -> list[list[str]]:
         wb = load_workbook(path, read_only=True, data_only=True)
         try:
             if sheet:
-                names = {n.strip().upper(): n for n in wb.sheetnames}
-                if sheet.strip().upper() not in names:
+                names = {excel_tab_name(n): n for n in wb.sheetnames}
+                if excel_tab_name(sheet) not in names:
                     raise TabNotFound(f"No tab named '{sheet}'. Tabs in this file: {', '.join(wb.sheetnames)}")
-                ws = wb[names[sheet.strip().upper()]]
+                ws = wb[names[excel_tab_name(sheet)]]
             else:
                 ws = wb.worksheets[0]
             rows = [[_cell_text(c.value, getattr(c, "number_format", "General")) for c in r]

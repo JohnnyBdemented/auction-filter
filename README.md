@@ -11,7 +11,8 @@ spreadsheet. Every Monday at about 6 AM Pacific, `weeklyJob` runs these steps:
 
 1. **Copy.** It copies the Rain City Capital auction list into Auction-Folder as
    `Auction List - YYYY-MM-DD`. The original is only ever copied, never edited.
-2. **Filter.** It reads every Google Sheet in Auction-Folder and applies the rules below.
+2. **Filter.** It reads the tabs in `TAB_NAMES` (CANCELED and PENDING/UNKNOWN) from every Google
+   Sheet in Auction-Folder and applies the rules below (`RULES`, the same for every tab).
    Copies are ordered oldest first by the date in their names.
 3. **Publish.** It replaces the contents of the output sheet **Auction Filter - Investor List**.
    The sheet ID never changes, and Serendipity reads this sheet through the API. The

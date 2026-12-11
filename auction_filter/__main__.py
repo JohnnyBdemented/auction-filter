@@ -103,7 +103,8 @@ def main(argv=None) -> int:
         tables = load_sources(cfg, tab, folder_files)
 
         dd = tab.get("dedupe", {})
-        history_path = data_dir / f"{tab['name']}_history.csv"
+        safe_name = re.sub(r"[^\w.-]+", "_", tab["name"])  # PENDING/UNKNOWN -> PENDING_UNKNOWN
+        history_path = data_dir / f"{safe_name}_history.csv"
         keep_history = dd.get("enabled", True) and dd.get("keep_history", True)
         if keep_history:
             history = merge.load_history(history_path)

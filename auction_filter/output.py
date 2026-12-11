@@ -1,4 +1,5 @@
 """Write processed tabs to an Excel workbook."""
+import re
 from pathlib import Path
 
 from openpyxl import Workbook
@@ -43,7 +44,8 @@ def cell_values(row: list, money_cols: set[int]) -> list:
 
 
 def _write_sheet(wb, title: str, header: list[str], rows: list[list]) -> None:
-    ws = wb.create_sheet(title[:31])
+    # Excel tab names can't contain \ / ? * [ ] : (e.g. PENDING/UNKNOWN -> PENDING-UNKNOWN).
+    ws = wb.create_sheet(re.sub(r"[\\/?*\[\]:]", "-", title)[:31])
     ws.append(header)
     for c in ws[1]:
         c.font = Font(bold=True)

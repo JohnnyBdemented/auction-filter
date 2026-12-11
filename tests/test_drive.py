@@ -199,6 +199,33 @@ def test_folder_run_newer_file_wins_and_bad_files_skipped(monkeypatch, tmp_path)
     assert out["1 A ST"]["ARV HIGH"] == 400000
 
 
+def test_excel_tab_name_matches_slash_tabs():
+    # Google's .xlsx download drops '/' from tab names: PENDING/UNKNOWN -> PENDINGUNKNOWN.
+    assert fetch.excel_tab_name("PENDING/UNKNOWN") == fetch.excel_tab_name("PendingUnknown ")
+    assert fetch.excel_tab_name("CANCELED") == "CANCELED"
+
+
+def test_slash_tab_name_runs_end_to_end(monkeypatch, tmp_path):
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(f'''
+drive_folder_id = "FOLDER"
+output = "{(tmp_path / 'out.xlsx').as_posix()}"
+data_dir = "{(tmp_path / 'data').as_posix()}"
+[[tabs]]
+name = "PENDING/UNKNOWN"
+debt_column = "DEBT"
+arv_column = "ARV HIGH"
+min_spread = 60000
+missing_data = "include"
+''')
+    monkeypatch.setattr(cli, "list_folder", lambda fid: [DriveFile("W1", "Auction List - 2026-12-10", fetch.GOOGLE_SHEET)])
+    monkeypatch.setattr(cli, "read_drive_file", lambda f, tab: [H, ["1 A ST", "97001", "1-Dec-26", "$100,000", "", "$170,000", ""]])
+    assert cli.main(["--config", str(cfg), "--today", "2026-12-10"]) == 0
+    ws = load_workbook(tmp_path / "out.xlsx")["PENDING-UNKNOWN"]  # Excel can't hold '/' in a tab name
+    assert ws["A2"].value == "1 A ST"
+    assert (tmp_path / "data" / "PENDING_UNKNOWN_history.csv").exists()
+
+
 def test_folder_order_uses_date_in_name_with_no_saved_state(monkeypatch, tmp_path):
     files = [DriveFile("NEW", "Auction List - 2026-12-17", fetch.GOOGLE_SHEET),
              DriveFile("OLD", "Auction List - 2026-12-10", fetch.GOOGLE_SHEET),

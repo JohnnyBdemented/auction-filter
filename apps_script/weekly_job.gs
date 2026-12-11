@@ -39,28 +39,30 @@ const PROTECTED_IDS = [SOURCE_ID];
 const RUN_DAY = ScriptApp.WeekDay.MONDAY;
 const RUN_HOUR = 6; // 6 AM
 
-// The rules, one block per tab to process. Each tab becomes its own tab in the output sheet.
-const TABS = [
-  {
-    name: 'CANCELED',
-    debtColumn: 'DEBT',
-    arvColumn: 'ARV HIGH',
-    minSpread: 60000,           // keep homes where ARV HIGH - DEBT is at least this much
-    missingData: 'include',     // homes missing DEBT or ARV: 'include' (flagged NEEDS DATA) or 'exclude'
-    maxSaleAgeMonths: 8,        // drop sales more than this many months ago (blank dates are kept)
-    dedupe: { enabled: true, keyColumns: ['ADDRESS', 'ZIP'], dateColumn: 'SALE DATE' },
-    arvFill: {
-      enabled: true,
-      lowColumn: 'ARV LOW',
-      zillowColumn: 'ZILLOW',
-      markup: 0.02,             // ARV HIGH = ARV LOW (or ZILLOW) + 2%
-      sourceColumn: 'ARV SOURCE',
-      labelExisting: 'WP',
-      labelFromLow: 'WP',
-      labelZillow: 'ZILLOW',
-    },
+// The rules. Every tab listed in TABS below uses these same rules.
+const RULES = {
+  debtColumn: 'DEBT',
+  arvColumn: 'ARV HIGH',
+  minSpread: 60000,           // keep homes where ARV HIGH - DEBT is at least this much
+  missingData: 'include',     // homes missing DEBT or ARV: 'include' (flagged NEEDS DATA) or 'exclude'
+  maxSaleAgeMonths: 8,        // drop sales more than this many months ago (blank dates are kept)
+  dedupe: { enabled: true, keyColumns: ['ADDRESS', 'ZIP'], dateColumn: 'SALE DATE' },
+  arvFill: {
+    enabled: true,
+    lowColumn: 'ARV LOW',
+    zillowColumn: 'ZILLOW',
+    markup: 0.02,             // ARV HIGH = ARV LOW (or ZILLOW) + 2%
+    sourceColumn: 'ARV SOURCE',
+    labelExisting: 'WP',
+    labelFromLow: 'WP',
+    labelZillow: 'ZILLOW',
   },
-];
+};
+
+// The tabs to process, read from every copy in Auction-Folder. Each becomes its own tab
+// (same name) in the output sheet.
+const TAB_NAMES = ['CANCELED', 'PENDING/UNKNOWN'];
+const TABS = TAB_NAMES.map(function (name) { return Object.assign({ name: name }, RULES); });
 
 // ===================== Jobs =====================
 

@@ -73,3 +73,29 @@ source_column = "ARV SOURCE"
 label_existing = "WP"
 label_from_low = "WP"
 label_zillow = "ZILLOW"
+
+# Same rules as CANCELED, applied to the PENDING/UNKNOWN tab (its own tab in the output).
+[[tabs]]
+name = "PENDING/UNKNOWN"
+debt_column = "DEBT"
+arv_column = "ARV HIGH"
+min_spread = 60000
+missing_data = "include"
+extra_sources = []
+max_sale_age_months = 8
+
+[tabs.dedupe]
+enabled = true
+key_columns = ["ADDRESS", "ZIP"]
+date_column = "SALE DATE"
+keep_history = true
+
+[tabs.arv_fill]
+enabled = true
+low_column = "ARV LOW"
+zillow_column = "ZILLOW"
+markup = 0.02
+source_column = "ARV SOURCE"
+label_existing = "WP"
+label_from_low = "WP"
+label_zillow = "ZILLOW"

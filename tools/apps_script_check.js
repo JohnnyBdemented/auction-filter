@@ -15,8 +15,28 @@ const code = fs.readFileSync(path.join(__dirname, '..', 'apps_script', 'weekly_j
 const ctx = { ScriptApp: { WeekDay: { MONDAY: 'MONDAY' } } };
 vm.createContext(ctx);
 vm.runInContext(code + '\n;this.__api = { filterTab, outputValues, trimTable, summary, ' +
-  'parseDate, monthsBefore, toNumber, nameDateKey };', ctx);
+  'parseDate, monthsBefore, toNumber, nameDateKey, TABS };', ctx);
 const api = ctx.__api;
+
+// The script's own rules (TABS) must equal config.toml's, tab for tab, or the comparison below
+// would test rules that aren't the ones running live.
+function canon(x) {
+  if (Array.isArray(x)) return x.map(canon);
+  if (x && typeof x === 'object') {
+    const o = {};
+    Object.keys(x).sort().forEach(function (k) { if (x[k] !== null && x[k] !== undefined) o[k] = canon(x[k]); });
+    return o;
+  }
+  return x;
+}
+const scriptTabs = JSON.stringify(canon(JSON.parse(JSON.stringify(api.TABS))));
+const configTabs = JSON.stringify(canon(dump.tabs));
+if (scriptTabs !== configTabs) {
+  console.error('The rules in weekly_job.gs (TABS) differ from config.toml:\n  script: ' + scriptTabs +
+                '\n  config: ' + configTabs);
+  process.exit(1);
+}
+console.log('script rules match config.toml for: ' + dump.tabs.map(function (t) { return t.name; }).join(', '));
 
 function same(a, b) {
   if (typeof a === 'number' && typeof b === 'number') return a === b || Math.abs(a - b) < 1e-9;
